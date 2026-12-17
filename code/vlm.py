@@ -56,6 +56,8 @@ def answer_fn(name, repo):
             x = proc(images=img, text=prompt, return_tensors="pt").to("cuda")
             x = {k: (v.to(torch.bfloat16) if isinstance(v, torch.Tensor) and v.is_floating_point() else v)
                  for k, v in x.items()}
+            if "pixel_values" in x and x["pixel_values"].dim() == 5:
+                x["pixel_values"] = x["pixel_values"][:, 0]
             out = m.generate(**x, max_new_tokens=5)
             n = x["input_ids"].shape[1] if m.config.model_type in ("fuyu", "kosmos-2") else 0
             t = proc.batch_decode(out[:, n:], skip_special_tokens=True)[0]
@@ -89,6 +91,7 @@ def main():
             yes += w == "yes"
             run.log(len(qs), answer=t[:20], gt=gt)
     except Exception as e:
+        __import__("traceback").print_exc()
         return run.finish("blocked", f"model / package: {type(e).__name__}: {str(e).splitlines()[0][:140]}",
                           notes=MODELS[a.model])
     acc = right / len(qs)
