@@ -25,7 +25,9 @@ MODELS = {
     "idefics2": "HuggingFaceM4/idefics2-8b",                    # P2 M06
     "idefics3": "HuggingFaceM4/Idefics3-8B-Llama3",             # P2 M06
     "kosmos2": "microsoft/kosmos-2-patch14-224",                # P2 M06
-    "fuyu": "adept/fuyu-8b",                                    # P2 M06
+    "fuyu": "adept/fuyu-8b",
+    "blip_vqa": "Salesforce/blip-vqa-base",                     # P1 BLIP (VQA head)
+    "vilt": "dandelin/vilt-b32-finetuned-vqa",                  # P1 ViLT (VQA head)                                    # P2 M06
 }
 
 
@@ -43,6 +45,9 @@ def questions(n=50):
 def answer_fn(name, repo):
     from transformers import pipeline
     q = "Is there a pedestrian in this image? Answer yes or no."
+    if name in ("blip_vqa", "vilt"):                                       # VQA heads: short answers
+        vqa = pipeline("visual-question-answering", model=repo, device=0)
+        return lambda img: str(vqa(image=img, question=q, top_k=1)[0]["answer"])
     if name in ("blip2", "instructblip", "kosmos2", "fuyu"):                  # no chat template: direct prompt
         import transformers
         from transformers import AutoProcessor
