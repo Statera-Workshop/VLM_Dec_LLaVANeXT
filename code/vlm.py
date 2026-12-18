@@ -45,9 +45,24 @@ def questions(n=50):
 def answer_fn(name, repo):
     from transformers import pipeline
     q = "Is there a pedestrian in this image? Answer yes or no."
-    if name in ("blip_vqa", "vilt"):                                       # VQA heads: short answers
-        vqa = pipeline("visual-question-answering", model=repo, device=0)
-        return lambda img: str(vqa(image=img, question=q, top_k=1)[0]["answer"])
+    if name in ("blip_vqa", "vilt"):                                       # VQA heads (no pipeline in v5)
+        import transformers as T
+        proc = T.AutoProcessor.from_pretrained(repo)
+        if name == "vilt":
+            mv = T.ViltForQuestionAnswering.from_pretrained(repo).to("cuda").eval()
+
+            def run_vilt(img):
+                x = proc(images=img, text=q, return_tensors="pt").to("cuda")
+                with torch.no_grad():
+                    return mv.config.id2label[int(mv(**x).logits.argmax(-1))]
+            return run_vilt
+        mb = T.BlipForQuestionAnswering.from_pretrained(repo).to("cuda").eval()
+
+        def run_blip(img):
+            x = proc(images=img, text=q, return_tensors="pt").to("cuda")
+            with torch.no_grad():
+                return proc.decode(mb.generate(**x, max_new_tokens=5)[0], skip_special_tokens=True)
+        return run_blip
     if name in ("blip2", "instructblip", "kosmos2", "fuyu"):                  # no chat template: direct prompt
         import transformers
         from transformers import AutoProcessor
